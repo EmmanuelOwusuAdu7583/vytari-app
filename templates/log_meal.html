@@ -25,6 +25,7 @@
 <main class="pt-20 px-margin-page max-w-md sm:max-w-2xl mx-auto space-y-stack-lg">
 {% include "_stitch_flash.html" %}
 
+<div class="flex items-start justify-center gap-10">
 <form method="POST" enctype="multipart/form-data" id="meal-photo-form">
 <section class="flex flex-col items-center justify-center pt-4">
 <label class="relative group cursor-pointer">
@@ -39,6 +40,21 @@
 <p class="mt-4 font-body-lg text-body-lg text-on-surface-variant font-medium" id="camera-label">Log New Meal</p>
 </section>
 </form>
+
+{# Separate form, same route and field name as the camera, so both go through estimate_carbs_from_photo().
+   No capture attribute, so the phone offers its gallery. The accept list matches ALLOWED_PHOTO_EXTENSIONS. #}
+<form method="POST" enctype="multipart/form-data" id="meal-upload-form">
+<section class="flex flex-col items-center justify-center pt-4">
+<label class="cursor-pointer">
+<input type="file" name="photo" id="upload-input" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Upload a meal photo from your gallery" class="hidden"/>
+<span class="w-24 h-24 rounded-full bg-surface-container-high text-primary flex items-center justify-center active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[40px]">photo_library</span>
+</span>
+</label>
+<p class="mt-4 font-body-lg text-body-lg text-on-surface-variant font-medium" id="upload-label">Upload Photo</p>
+</section>
+</form>
+</div>
 
 {% if display_meal %}
 {% set food_phrase = display_meal.ai_description if display_meal.entry_method == 'photo-ai' else (display_meal.description or 'a meal you logged') %}
@@ -112,6 +128,12 @@
 document.getElementById('photo-input').addEventListener('change', function () {
   if (this.files && this.files.length) {
     document.getElementById('camera-label').textContent = 'Analyzing your meal...';
+  }
+});
+document.getElementById('upload-input').addEventListener('change', function () {
+  if (this.files && this.files.length) {
+    document.getElementById('upload-label').textContent = 'Analyzing...';
+    this.form.submit();
   }
 });
 </script>
