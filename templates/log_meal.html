@@ -130,11 +130,49 @@ document.getElementById('photo-input').addEventListener('change', function () {
     document.getElementById('camera-label').textContent = 'Analyzing your meal...';
   }
 });
-document.getElementById('upload-input').addEventListener('change', function () {
-  if (this.files && this.files.length) {
-    document.getElementById('upload-label').textContent = 'Analyzing...';
-    this.form.submit();
+// Gallery photos can exceed the server's 5MB limit, so shrink big ones here first.
+// Smaller photos are sent untouched.
+const SHRINK_ABOVE_BYTES = 3 * 1024 * 1024;
+const SHRINK_MAX_SIDE = 2048;
+
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+    const scale = Math.min(1, SHRINK_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // JPEG has no transparency
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    return blob && blob.size < file.size ? new File([blob], 'meal.jpg', { type: 'image/jpeg' }) : file;
+  } finally {
+    URL.revokeObjectURL(url);
   }
+}
+
+document.getElementById('upload-input').addEventListener('change', async function () {
+  if (!this.files || !this.files.length) return;
+  document.getElementById('upload-label').textContent = 'Analyzing...';
+  const file = this.files[0];
+  if (file.size > SHRINK_ABOVE_BYTES) {
+    try {
+      const transfer = new DataTransfer();
+      transfer.items.add(await shrinkPhoto(file));
+      this.files = transfer.files;
+    } catch (e) {
+      // Couldn't shrink it: send the original and let the server decide.
+    }
+  }
+  this.form.submit();
 });
 </script>
 </body></html>
